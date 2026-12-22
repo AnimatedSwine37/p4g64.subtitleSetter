@@ -51,20 +51,7 @@ public class Mod : ModBase // <= Do not Remove.
 
     private IP4GLib _p4gLib;
     private SubtitleHook _subtitleHook;
-
-    private static Dictionary<string, Language> _languageCodeToId = new()
-    {
-        ["jp"] = Language.Japanese,
-        ["en"] = Language.English,
-        ["ko"] = Language.Korean,
-        ["zh-hant"] = Language.TraditionalChinese,
-        ["zh-hans"] = Language.SimplifiedChinese,
-        ["fr"] = Language.French,
-        ["it"] = Language.Italian,
-        ["de"] = Language.German,
-        ["es"] = Language.Spanish,
-    };
-
+    
     private static Dictionary<Language, Encoding> _languageEncodings = new();
 
     public Mod(ModContext context)
@@ -98,6 +85,19 @@ public class Mod : ModBase // <= Do not Remove.
 
         _subtitleHook = new SubtitleHook(_hooks, _p4gLib);
         _modLoader.ModLoaded += ModLoaded;
+        _modLoader.OnModLoaderInitialized += ModLoaderInitialised;
+    }
+
+    private void ModLoaderInitialised()
+    {
+        if (_configuration.DumpSubtitles)
+        {
+            var modDir = _modLoader.GetDirectoryForModId(_modConfig.ModId);
+            foreach (var language in (Language[])Enum.GetValues(typeof(Language)))
+            {
+                _subtitleHook.DumpSubtitles(language, _languageEncodings[language], Path.Combine(modDir, "SubtitleDumps", language.ToString()));
+            }
+        }
     }
 
     private void SetupEncodings()
@@ -142,10 +142,10 @@ public class Mod : ModBase // <= Do not Remove.
         foreach (var dir in Directory.GetDirectories(folder))
         {
             var dirName = Path.GetFileName(dir);
-            if (!_languageCodeToId.TryGetValue(dirName.ToLower(), out var language))
+            if (!Enum.TryParse<Language>(dirName, out var language))
             {
                 LogError($"Unable to determine language for subtitles in '{dir}', ignoring them." +
-                         $"\nExpected direction name to be one of {string.Join(", ", _languageCodeToId.Keys)}.");
+                         $"\nExpected direction name to be one of {string.Join(", ", Enum.GetNames(typeof(Language)))}.");
                 continue;
             }
 
@@ -167,10 +167,10 @@ public class Mod : ModBase // <= Do not Remove.
     {
         var fileName = Path.GetFileName(filePath);
         int id;
-        var nameIdMatch = Regex.Match(fileName, @"P4CT(\d{3})\.srt");
+        var nameIdMatch = Regex.Match(fileName, @"^P4CT(\d{3})\.srt");
         if (nameIdMatch.Success)
         {
-            id = int.Parse(nameIdMatch.Value) - 1;
+            id = int.Parse(nameIdMatch.Groups[1].Value);
         }
         else if (fileName.Equals("P4CTOP3_E.srt") || fileName.Equals("P4CTOP3.srt"))
         {

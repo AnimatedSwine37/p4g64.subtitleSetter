@@ -149,7 +149,11 @@ public class AtlusEncoding : Encoding
             cp.LowSurrogate = bytes[byteIndex];
 
             if (!mCodePointToChar.TryGetValue(cp, out var c))
+            {
+                Utils.LogError("Unknown characters ahhh!!!!");
                 hasUndefinedChars = true;
+                continue;
+            }
 
             for (int i = 0; i < c.Length; i++)
             {

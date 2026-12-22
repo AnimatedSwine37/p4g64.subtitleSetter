@@ -18,6 +18,38 @@ public unsafe class Subtitles : IDisposable
         SubtitleEncoding = subtitleEncoding;
     }
 
+    /// <summary>
+    /// Constructs Subtitles from native ones 
+    /// </summary>
+    /// <param name="native">A pointer to the native subtitles</param>
+    /// <param name="encoding">The encoding to use to read the subtitles</param>
+    public Subtitles(NativeSubtitles* native, Encoding encoding)
+    {
+        SubtitleItems = new();
+        SubtitleEncoding = encoding;
+        
+        while (native->Text != null)
+        {
+            var subtitleItem = new SubtitleItem();
+            subtitleItem.StartTime = (int)(native->StartTime * 1000); // Seconds to milliseconds
+            subtitleItem.EndTime = (int)(native->EndTime * 1000); // Seconds to milliseconds
+
+            var textPtr = native->Text;
+            var textLength = 0;
+            for(; *textPtr != 0; textPtr++)
+            {
+                textLength++;
+            }
+
+            var text = encoding.GetString(native->Text, textLength);
+            subtitleItem.Lines = text.Split('\n').ToList();
+            subtitleItem.PlaintextLines = subtitleItem.Lines;
+            SubtitleItems.Add(subtitleItem);
+            
+            native++;
+        }
+    }
+
     public NativeSubtitles* GetNativeSubtitles()
     {
         if (_nativeSubtitles != (NativeSubtitles*)IntPtr.Zero)
@@ -56,7 +88,7 @@ public unsafe class Subtitles : IDisposable
                 textBytes = Encoding.ASCII.GetBytes(text); // Assuming ASCII *should* always work to some degree
             }
 
-            var textPtr = (char*)memory.Allocate((nuint)textBytes.Length).Address;
+            var textPtr = (byte*)memory.Allocate((nuint)textBytes.Length).Address;
             memory.WriteRaw((nuint)textPtr, textBytes);
             LogDebug($"Wrote subtitles text to 0x{(nuint)textPtr:X}. Text: {text}");
 
@@ -94,6 +126,6 @@ public unsafe class Subtitles : IDisposable
     {
         public double StartTime;
         public double EndTime;
-        public char* Text;
+        public byte* Text;
     }
 }
